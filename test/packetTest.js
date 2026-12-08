@@ -207,7 +207,7 @@ const values = {
         ? (typeArgs[2].type[1].fields['minecraft:crafting_shapeless'] === undefined ? 'crafting_shapeless' : 'minecraft:crafting_shapeless')
         : getValue(typeArgs[index].type, results)
       if (typeArgs[index].anon) {
-        Object.keys(v).forEach(key => {
+        Object.keys(v ?? {}).forEach(key => {
           results[key] = v[key]
         })
       } else {
@@ -304,7 +304,8 @@ const values = {
     })
     return results
   },
-  mapper: '',
+  // the first mapped value, so a switch on it takes a real case
+  mapper: typeArgs => Object.values(typeArgs.mappings)[0],
   tags: [{ tagName: 'hi', entries: [1, 2, 3, 4, 5] }],
   ingredient: [slotValue],
   particleData: null,
@@ -454,7 +455,8 @@ const values = {
   GameRule: {
     name: '',
     value: ''
-  }
+  },
+  EntityMoveStep: { tickOffset: 1, dX: 1, dY: 2, dZ: 3 } // 26.3+
 }
 
 function getValue (_type, packet) {
