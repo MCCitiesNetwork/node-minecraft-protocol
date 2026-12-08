@@ -184,7 +184,8 @@ module.exports = function (client, server, options) {
     client.write('success', {
       uuid: client.uuid,
       username: client.username,
-      properties: []
+      properties: [],
+      sessionId: crypto.randomUUID() // 26.3+
     })
     if (client.supportFeature('hasConfigurationState')) {
       client.once('login_acknowledged', onClientLoginAck)
