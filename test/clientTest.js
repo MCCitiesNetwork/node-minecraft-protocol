@@ -15,12 +15,14 @@ const MC_SERVER_PATH = path.join(__dirname, 'server')
 
 // Vanilla logs the "Done" line startServer waits on before it builds its status object,
 // and closes any status request that arrives in between without a reply (1.19.4+).
+// On Windows under load the close can arrive as a reset (ECONNRESET) instead.
 async function pingWhenReady (options, attempts = 20) {
   for (let attempt = 1; ; attempt++) {
     try {
       return await mc.ping(options)
     } catch (err) {
-      if (attempt === attempts || !/closed before the server sent a status response/.test(err.message)) throw err
+      const startingUp = /closed before the server sent a status response/.test(err.message) || err.code === 'ECONNRESET'
+      if (attempt === attempts || !startingUp) throw err
       await new Promise(resolve => setTimeout(resolve, 50))
     }
   }
