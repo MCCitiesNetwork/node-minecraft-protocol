@@ -487,6 +487,15 @@ for (const supportedVersion of mc.supportedVersions) {
       } else {
         values.entityMetadata[0].type = 0
       }
+      // 26.4 renames the brigadier argument types and gives custom suggestions a type and data
+      const commandNode = values.command_node.extraNodeData
+      if (version['>=']('26.4')) {
+        commandNode.parser = 'minecraft:double'
+        commandNode.suggestionType = { type: 'minecraft:literal', data: ['a', 'b'] }
+      } else {
+        commandNode.parser = 'brigadier:double'
+        commandNode.suggestionType = 'minecraft:summonable_entities'
+      }
       return new Promise((resolve) => {
         console.log(`Using port for tests: ${PORT}`)
         server.once('listening', function () {
