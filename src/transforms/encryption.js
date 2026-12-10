@@ -2,24 +2,25 @@ const Transform = require('readable-stream').Transform
 const crypto = require('crypto')
 const aesjs = require('aes-js')
 
-function createCipher (secret) {
+// AES-128-CFB8; before 26.4 the IV is the key itself
+function createCipher (key, iv = key) {
   if (crypto.getCiphers().includes('aes-128-cfb8')) {
-    return crypto.createCipheriv('aes-128-cfb8', secret, secret)
+    return crypto.createCipheriv('aes-128-cfb8', key, iv)
   }
-  return new Cipher(secret)
+  return new Cipher(key, iv)
 }
 
-function createDecipher (secret) {
+function createDecipher (key, iv = key) {
   if (crypto.getCiphers().includes('aes-128-cfb8')) {
-    return crypto.createDecipheriv('aes-128-cfb8', secret, secret)
+    return crypto.createDecipheriv('aes-128-cfb8', key, iv)
   }
-  return new Decipher(secret)
+  return new Decipher(key, iv)
 }
 
 class Cipher extends Transform {
-  constructor (secret) {
+  constructor (key, iv = key) {
     super()
-    this.aes = new aesjs.ModeOfOperation.cfb(secret, secret, 1) // eslint-disable-line new-cap
+    this.aes = new aesjs.ModeOfOperation.cfb(key, iv, 1) // eslint-disable-line new-cap
   }
 
   _transform (chunk, enc, cb) {
@@ -33,9 +34,9 @@ class Cipher extends Transform {
 }
 
 class Decipher extends Transform {
-  constructor (secret) {
+  constructor (key, iv = key) {
     super()
-    this.aes = new aesjs.ModeOfOperation.cfb(secret, secret, 1) // eslint-disable-line new-cap
+    this.aes = new aesjs.ModeOfOperation.cfb(key, iv, 1) // eslint-disable-line new-cap
   }
 
   _transform (chunk, enc, cb) {

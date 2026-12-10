@@ -1,6 +1,7 @@
 const states = require('../states')
 const signedChatPlugin = require('./chat')
 const uuid = require('uuid-1345')
+const { applyConnectionOptions } = require('./connectionOptions')
 
 module.exports = function (client, options) {
   client.serverFeatures = {}
@@ -37,7 +38,12 @@ module.exports = function (client, options) {
     client.username = packet.username
 
     if (mcData.supportFeature('hasConfigurationState')) {
-      client.write('login_acknowledged', {})
+      if (mcData.supportFeature('loginConnectionOptions')) {
+        // 26.4+: success carries the option flags (compression) to switch on around login_acknowledged
+        if (!applyConnectionOptions(client, packet.options ?? 0, 'login_acknowledged')) return
+      } else {
+        client.write('login_acknowledged', {})
+      }
       enterConfigState(onReady)
       // Server can tell client to re-enter config state
       client.on('start_configuration', () => enterConfigState())

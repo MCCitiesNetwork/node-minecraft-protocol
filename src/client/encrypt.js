@@ -4,12 +4,20 @@ const crypto = require('crypto')
 const debug = require('debug')('minecraft-protocol')
 const yggdrasil = require('yggdrasil')
 const { concat } = require('../transforms/binaryStream')
+const sessionKeys = require('../sessionKeys')
+const { applyConnectionOptions } = require('./connectionOptions')
 
 module.exports = function (client, options) {
   const yggdrasilServer = yggdrasil.server({ agent: options.agent, host: options.sessionServer || 'https://sessionserver.mojang.com' })
   client.once('encryption_begin', onEncryptionKeyRequest)
+  client.on('apply_options', (packet) => applyConnectionOptions(client, packet.options, 'options_applied'))
 
   function onEncryptionKeyRequest (packet) {
+    const mcData = require('minecraft-data')(client.version)
+    if (mcData.supportFeature('loginConnectionOptions')) {
+      onKeyExchange(packet, mcData)
+      return
+    }
     crypto.randomBytes(16, gotSharedSecret)
 
     function gotSharedSecret (err, sharedSecret) {
@@ -72,6 +80,51 @@ module.exports = function (client, options) {
         }
         client.setEncryption(sharedSecret)
       }
+    }
+  }
+
+  // 26.4+: ClientHandshakePacketListenerImpl.handleKey. Encryption is switched on later, by apply_options.
+  function onKeyExchange (packet, mcData) {
+    let keys
+    try {
+      keys = sessionKeys.createSessionKeys({
+        protocolVersion: mcData.version.version,
+        salt: packet.salt,
+        authenticationRequested: packet.shouldAuthenticate,
+        ownSide: 'B',
+        ownName: client.username,
+        ownKeyPair: sessionKeys.generateKeyPair(),
+        peerPublicKey: sessionKeys.decodePublicKey(packet.publicKey),
+        peerName: packet.serverId
+      })
+    } catch (err) {
+      debug(err)
+      client.emit('error', err)
+      client.end('encryptionKeyError')
+      return
+    }
+
+    const sendKeys = () => {
+      client.pendingSessionKeys = keys
+      client.write('encryption_begin', { publicKey: keys.ownPublicKey, signature: keys.integrityDigest })
+    }
+
+    if (packet.shouldAuthenticate && options.haveCredentials) {
+      sessionKeys.joinServer({
+        host: options.sessionServer,
+        agent: options.agent,
+        accessToken: options.accessToken,
+        selectedProfile: client.session.selectedProfile.id,
+        serverId: keys.authenticationDigest
+      }).then(sendKeys, (err) => {
+        client.emit('error', err)
+        client.end('encryptionLoginError')
+      })
+    } else {
+      if (packet.shouldAuthenticate) {
+        debug('This server appears to be an online server and you are providing no password, the authentication will probably fail')
+      }
+      sendKeys()
     }
   }
 }
